@@ -2,6 +2,7 @@
 
 const { readFileSync } = require("node:fs");
 const path = require("node:path");
+const { createContext, runInContext } = require("node:vm");
 const pkg = require("../package.json");
 const bundle = readFileSync(
   path.resolve(__dirname, "..", pkg.jsdelivr),
@@ -62,4 +63,12 @@ test("the standalone script never overwrites another layer global", () => {
   window.layer = existing;
   expect(() => window.eval(bundle)).toThrow(/layer already exists/);
   expect(window.layer).toBe(existing);
+});
+
+test("the standalone script rejects an undefined global lexical layer", () => {
+  const page = createContext();
+  runInContext("globalThis.window = globalThis; let layer;", page);
+
+  expect(() => runInContext(bundle, page)).toThrow(/layer already exists/);
+  expect(Object.hasOwn(page, "layer")).toBe(false);
 });

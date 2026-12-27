@@ -1183,6 +1183,24 @@ test("custom move selectors drag the layer", () => {
   expect(root.style.top).toBe("80px");
 });
 
+test("dragging raises a layer even when the handle stops event propagation", () => {
+  const { open } = loadLayer();
+  const handle = document.createElement("div");
+  handle.className = "drag-handle";
+  handle.addEventListener("mousedown", (event) => event.stopPropagation());
+  const dragged = queryLayer(open({ content: handle, move: ".drag-handle" }));
+  const top = queryLayer(open());
+
+  handle.dispatchEvent(
+    new MouseEvent("mousedown", { button: 0, bubbles: true, cancelable: true })
+  );
+  document.dispatchEvent(new MouseEvent("mouseup"));
+
+  expect(Number(dragged.style.zIndex)).toBeGreaterThan(
+    Number(top.style.zIndex)
+  );
+});
+
 test("tooltip arrows follow viewport-aware direction changes", () => {
   const { tips } = loadLayer();
   const target = document.createElement("button");

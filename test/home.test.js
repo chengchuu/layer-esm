@@ -86,9 +86,7 @@ test("a blocked clipboard reports failure only in the selected panel", async () 
   await Promise.resolve();
   const status = button.parentElement.querySelector('[role="status"]');
   expect(status.textContent).toBe("Copy failed");
-  expect(
-    document.querySelector("#installation [role=status]").textContent
-  ).toBe("");
+  expect(document.querySelector("#install [role=status]").textContent).toBe("");
   jest.runOnlyPendingTimers();
   expect(status.textContent).toBe("");
 });

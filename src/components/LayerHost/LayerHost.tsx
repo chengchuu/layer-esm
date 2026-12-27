@@ -509,7 +509,10 @@ const LayerView = ({
                 }
                 onClick={() => select(index)}
                 onKeyDown={
-                  closing ? undefined : (event) => onTabKey(event, index)
+                  closing
+                    ? undefined
+                    : (event: React.KeyboardEvent<HTMLButtonElement>) =>
+                        onTabKey(event, index)
                 }
               >
                 {item.title}
@@ -662,10 +665,12 @@ const LayerView = ({
         aria-labelledby={hasTitleText ? titleId : undefined}
         aria-describedby={interactive ? descriptionId : undefined}
         tabIndex={interactive ? -1 : undefined}
-        onFocusCapture={(event) => {
+        onFocusCapture={(event: React.FocusEvent<HTMLElement>) => {
           lastFocused.current = event.target;
         }}
-        onMouseDown={closing ? undefined : () => actions.setTop(record.index)}
+        onMouseDownCapture={
+          closing ? undefined : () => actions.setTop(record.index)
+        }
       >
         {header ? (
           <Header ref={titleRef} id={titleId}>
