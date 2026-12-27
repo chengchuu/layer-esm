@@ -36,6 +36,9 @@ test("API metadata transformation is complete and idempotent", () => {
   );
   expect(transformed).toContain(`<a href="${pages.home.url}">Project home</a>`);
   expect(transformed).toContain(
+    `href="${pages.home.url}#install" data-pwa-install-help`
+  );
+  expect(transformed).toContain(
     `<meta property="og:image" content="${projectConfig.seo.openGraphImage.url}"/>`
   );
   expect(transformed).toContain(
@@ -133,6 +136,9 @@ test("site templates use maintained code panel and section classes", () => {
     expect(template).not.toContain("localStorage.getItem");
   }
   expect(homepage).not.toContain('href="#features">Features</a>');
+  expect(homepage).toContain('href="#install">Install</a>');
+  expect(homepage).toMatch(/<section\b[^>]*\bid="install"/);
+  expect(playground).toContain('href="../#install">Install</a>');
   expect(homepage.indexOf(">Home</a>")).toBeLessThan(
     homepage.indexOf(">Playground</a>")
   );

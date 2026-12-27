@@ -31,7 +31,15 @@ module.exports = {
     ),
     new BannerPlugin({
       raw: true,
-      banner: `if ("layer" in window || typeof layer !== "undefined") {
+      banner: `if ("layer" in window || (() => {
+        try {
+          void layer;
+          return true;
+        } catch {
+          // An unbound name is safe; a lexical binding still in its TDZ throws.
+          return typeof layer !== "undefined";
+        }
+      })()) {
         throw new Error("layer-esm: layer already exists. Use the ES module instead.");
       }`,
     }),

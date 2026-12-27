@@ -668,7 +668,9 @@ const LayerView = ({
         onFocusCapture={(event: React.FocusEvent<HTMLElement>) => {
           lastFocused.current = event.target;
         }}
-        onMouseDown={closing ? undefined : () => actions.setTop(record.index)}
+        onMouseDownCapture={
+          closing ? undefined : () => actions.setTop(record.index)
+        }
       >
         {header ? (
           <Header ref={titleRef} id={titleId}>
