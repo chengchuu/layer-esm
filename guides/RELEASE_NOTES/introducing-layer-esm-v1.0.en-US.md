@@ -57,14 +57,15 @@ msg("Upload complete.", {
 Use `confirm` when the user must choose whether to continue:
 
 ```ts
-import { confirm, msg } from "layer-esm";
+import { close, confirm, msg } from "layer-esm";
 
 confirm(
   "Delete this record?",
   {
     btn: ["Delete", "Cancel"],
   },
-  () => {
+  (index) => {
+    close(index);
     msg("Deleted.", { icon: 1 });
   },
   () => {

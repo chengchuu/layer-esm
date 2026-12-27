@@ -16,11 +16,10 @@ const siteImageEntries = [
 ].map((file) => _resolve(`../images/${file}`));
 const templateParameters = {
   API_URL: projectConfig.site.pages.api.url,
-  BUNDLE_FILENAME: "index.mjs",
+  CDN_ESM_URL: projectConfig.urls.cdnEsm,
   DISPLAY_NAME: projectConfig.brand.displayName,
   FAVICON_URL: `${pagesBase}images/${projectConfig.assets.faviconFile}`,
   GITHUB_URL: projectConfig.urls.github,
-  IIFE_GLOBAL: "layer",
   INSTALL_COMMAND: projectConfig.package.installCommand,
   LICENSE_URL: projectConfig.urls.license,
   LOGO_URL: `${pagesBase}images/${projectConfig.assets.logoFile}`,
@@ -60,7 +59,6 @@ const templateParameters = {
 const runtimeConfig = {
   packageName: projectConfig.package.name,
   displayName: projectConfig.brand.displayName,
-  installCommand: projectConfig.package.installCommand,
   themeStorageKey: projectConfig.site.theme.storageKey,
   pwa: {
     appName: projectConfig.brand.displayName,

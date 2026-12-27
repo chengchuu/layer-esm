@@ -114,6 +114,9 @@ self.addEventListener("activate", (event) => {
             .map((name) => caches.delete(name))
         )
       )
+      .catch(() => {
+        // Cache cleanup is optional when storage is unavailable.
+      })
       .then(() => self.clients.claim())
   );
 });

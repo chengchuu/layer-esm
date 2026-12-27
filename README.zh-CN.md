@@ -25,16 +25,31 @@ npm install layer-esm
 
 ## 用法
 
+以下两种写法都会显示 "Saved" 提示，并附上成功图标。提示会在 3 秒后自动关闭。
+
+### npm
+
+如果项目使用打包工具，请先安装 `layer-esm`，再导入 `msg`。
+
 ```javascript
-import { close, confirm, load, msg } from "layer-esm";
+import { msg } from "layer-esm";
 
-const loadingIndex = load();
-
-confirm("Continue?", {}, () => {
-  msg("Confirmed", { icon: "success" });
-  close(loadingIndex);
-});
+msg("Saved", { icon: "success" });
 ```
+
+### CDN (ES 模块)
+
+在 HTML 页面中，可以通过模块脚本从 jsDelivr 导入 `msg`，无须打包。
+
+```html
+<script type="module">
+  import { msg } from "https://cdn.jsdelivr.net/npm/layer-esm@latest/+esm";
+
+  msg("Saved", { icon: "success" });
+</script>
+```
+
+如需自行托管，请将 npm 示例中的代码和依赖一起打包，再将生成的文件部署到自己的服务器上。
 
 ## 图标
 

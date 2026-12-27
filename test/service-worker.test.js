@@ -103,6 +103,15 @@ test("activation removes only obsolete project caches", async () => {
   expect(self.clients.claim).toHaveBeenCalledTimes(1);
 });
 
+test("activation still claims clients if Cache Storage is blocked", async () => {
+  const { caches, listeners, self } = evaluateWorker();
+  caches.keys.mockRejectedValue(new Error("Storage disabled"));
+  let activation;
+  listeners.activate({ waitUntil: (promise) => (activation = promise) });
+  await activation;
+  expect(self.clients.claim).toHaveBeenCalledTimes(1);
+});
+
 test("updates use the browser service-worker lifecycle", () => {
   const { listeners } = evaluateWorker();
   expect(listeners.message).toBeUndefined();

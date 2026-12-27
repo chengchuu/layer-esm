@@ -32,6 +32,282 @@ beforeEach(() => {
 
 afterEach(() => runtime?.destroy());
 
+test("unrelated host updates preserve live HTML controls and listeners", () => {
+  const { open, msg, title } = loadLayer();
+  const index = open({ content: '<input value="initial">' });
+  const input = queryLayer(index).querySelector("input");
+  const onInput = jest.fn();
+  input.addEventListener("input", onInput);
+  input.value = "draft";
+  input.focus();
+  msg("Saved");
+  title("Edit", index);
+  expect(queryLayer(index).querySelector("input") === input).toBe(true);
+  expect(document.activeElement === input).toBe(true);
+  expect(input.value).toBe("draft");
+  queryLayer(index).querySelector("input").dispatchEvent(new Event("input"));
+  expect(onInput).toHaveBeenCalledTimes(1);
+});
+
+test("minimizing a window keeps focus in the next available dialog", () => {
+  const { open, min } = loadLayer();
+  const first = open();
+  const second = open({ maxmin: true });
+  min(second);
+  expect(queryLayer(first).contains(document.activeElement)).toBe(true);
+});
+
+test("an inner control can consume Escape before the dialog handles it", () => {
+  const { open } = loadLayer();
+  const root = queryLayer(open({ content: "<input>", isOutAnim: false }));
+  const input = root.querySelector("input");
+  input.addEventListener("keydown", (event) => event.preventDefault());
+  input.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      cancelable: true,
+    })
+  );
+  expect(root.isConnected).toBe(true);
+});
+
+test("prompts honor configured maximum length and local overrides", () => {
+  const { config, prompt } = loadLayer();
+  const submit = jest.fn();
+  config({ maxlength: 3 });
+  const first = queryLayer(prompt({ value: "abcd" }, submit));
+  first.querySelector(".layer-esm__button").click();
+  expect(submit).not.toHaveBeenCalled();
+  expect(document.querySelector(".layer-esm__tips").textContent).toContain("3");
+  const second = queryLayer(prompt({ value: "abcd", maxlength: 4 }, submit));
+  second.querySelector(".layer-esm__button").click();
+  expect(submit).toHaveBeenCalledTimes(1);
+});
+
+test("a custom skin containing the prompt name does not replace page content", () => {
+  const { open } = loadLayer();
+  const root = queryLayer(
+    open({ skin: "layui-layer-prompt-help", content: "Help text" })
+  );
+  expect(root.textContent).toContain("Help text");
+  expect(root.querySelector("input")).toBeNull();
+});
+
+test("a custom theme supplies colors when per-layer options override global tuples", () => {
+  const { config, open, tips } = loadLayer();
+  config({
+    theme: { shade: "rgb(1, 2, 3)", tooltipBackground: "rgb(4, 5, 6)" },
+    shade: [0.4, "blue"],
+    tips: [1, "blue"],
+  });
+  const root = queryLayer(open({ shade: 0.2 }));
+  tips("Tip", root, { tips: 2 });
+  expect(
+    getComputedStyle(document.querySelector(".layer-esm-shade")).backgroundColor
+  ).toBe("rgb(1, 2, 3)");
+  expect(
+    getComputedStyle(document.querySelector(".layer-esm__tips")).backgroundColor
+  ).toBe("rgb(4, 5, 6)");
+});
+
+test("a target document without a window cannot leave an unclosable layer", () => {
+  const { open } = loadLayer();
+  const targetDocument = document.implementation.createHTMLDocument("Detached");
+  expect(() => open({ targetDocument })).toThrow(/browser Document/);
+  expect(targetDocument.querySelector(".layer-esm-host")).toBeNull();
+  expect(document.querySelector(".layer-esm-host")).toBeNull();
+});
+
+test("detached content can be reused without retaining the closed layer", () => {
+  const { open, close } = loadLayer();
+  const content = document.createElement("button");
+  for (let i = 0; i < 2; i++) {
+    const index = open({ content, isOutAnim: false });
+    expect(queryLayer(index).contains(content)).toBe(true);
+    close(index);
+    expect(content.parentNode).toBeNull();
+  }
+});
+
+test("setTop resolves the owning layer even with nested data indexes", () => {
+  const { open, setTop } = loadLayer();
+  const firstIndex = open();
+  const first = queryLayer(firstIndex);
+  const second = queryLayer(
+    open({ content: '<button data-index="0">Raise</button>' })
+  );
+  setTop(firstIndex);
+  const initial = first.style.zIndex;
+  setTop(second.querySelector("[data-index]"));
+  expect(first.style.zIndex).toBe(initial);
+  expect(Number(second.style.zIndex)).toBeGreaterThan(Number(initial));
+});
+
+test("raising and closing an older dialog keeps focus in the remaining dialog", () => {
+  const { open, close, setTop } = loadLayer();
+  const trigger = document.createElement("button");
+  document.body.appendChild(trigger);
+  trigger.focus();
+  const first = open({ isOutAnim: false });
+  const second = open({ isOutAnim: false });
+  setTop(first);
+  close(first);
+  expect(queryLayer(second).contains(document.activeElement)).toBe(true);
+  close(second);
+  expect(document.activeElement).toBe(trigger);
+});
+
+test("a closing dialog returns focus without overriding the user's next choice", () => {
+  jest.useFakeTimers();
+  const { open, close } = loadLayer();
+  const first = open({ content: "<input><input>" });
+  const [trigger, next] = queryLayer(first).querySelectorAll("input");
+  trigger.focus();
+  const second = open();
+  close(second);
+  expect(document.activeElement === trigger).toBe(true);
+  next.focus();
+  jest.runOnlyPendingTimers();
+  expect(document.activeElement === next).toBe(true);
+});
+
+test.each([false, true])(
+  "an animated close restores focus before the layer disappears (minimized: %s)",
+  (minimized) => {
+    jest.useFakeTimers();
+    const { open, min, close } = loadLayer();
+    const trigger = document.createElement("button");
+    const next = document.createElement("button");
+    document.body.append(trigger, next);
+    trigger.focus();
+    const index = open({ maxmin: true });
+    if (minimized) min(index);
+    close(index);
+    expect(document.activeElement === trigger).toBe(true);
+    next.focus();
+    jest.runOnlyPendingTimers();
+    expect(document.activeElement === next).toBe(true);
+  }
+);
+
+test("closing a passive status does not steal focus from a dialog input", () => {
+  const { prompt, open, close } = loadLayer();
+  const index = prompt();
+  const status = open({ title: false, shade: false, isOutAnim: false });
+  const input = queryLayer(index).querySelector("input");
+  input.focus();
+  close(status);
+  expect(document.activeElement === input).toBe(true);
+});
+
+test("closing dialogs ignore repeated button and shade activation", () => {
+  const { confirm, close } = loadLayer();
+  const yes = jest.fn((index) => close(index));
+  const cancel = jest.fn();
+  const index = confirm("Continue?", { shadeClose: true, cancel }, yes);
+  const button = queryLayer(index).querySelector(".layer-esm__button");
+  button.click();
+  button.click();
+  document.querySelector(".layer-esm-shade").click();
+  expect(yes).toHaveBeenCalledTimes(1);
+  expect(cancel).not.toHaveBeenCalled();
+});
+
+test("an empty title keeps the header but uses the supplied accessible name", () => {
+  const { open } = loadLayer();
+  const root = queryLayer(open({ title: "", ariaLabel: "Details" }));
+  expect(root.querySelector(".layer-esm__title")).not.toBeNull();
+  expect(root.getAttribute("aria-label")).toBe("Details");
+  expect(root.hasAttribute("aria-labelledby")).toBe(false);
+});
+
+test("closing tab dialogs ignore further tab activation", () => {
+  const { tab, close } = loadLayer();
+  const change = jest.fn();
+  const index = tab({
+    tab: [
+      { title: "One", content: "First" },
+      { title: "Two", content: "Second" },
+    ],
+    change,
+    maxmin: true,
+  });
+  const root = queryLayer(index);
+  const tabs = root.querySelectorAll('[role="tab"]');
+  close(index);
+  const width = root.style.width;
+  root.querySelector('[aria-label="Maximize"]').click();
+  expect(root.style.width).toBe(width);
+  tabs[1].click();
+  tabs[0].dispatchEvent(
+    new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })
+  );
+  expect(change).not.toHaveBeenCalled();
+});
+
+test("custom drag handles follow the active tab", () => {
+  const { tab } = loadLayer();
+  const content = '<span class="handle">Drag</span>';
+  const index = tab({
+    tab: [
+      { title: "One", content },
+      { title: "Two", content },
+    ],
+    move: ".handle",
+  });
+  const root = queryLayer(index);
+  const initial = root.querySelector(".handle");
+  root.querySelectorAll('[role="tab"]')[1].click();
+  const drag = (handle) => {
+    handle.dispatchEvent(new MouseEvent("mousedown"));
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX: 40 }));
+    document.dispatchEvent(new MouseEvent("mouseup"));
+  };
+  const left = root.style.left;
+  drag(initial);
+  expect(root.style.left).toBe(left);
+  drag(root.querySelector(".handle"));
+  expect(root.style.left).toBe("40px");
+});
+
+test("every tab controls a real panel and empty content remains empty", () => {
+  const { tab } = loadLayer();
+  const root = queryLayer(
+    tab({
+      tab: [
+        { title: "One", content: "First" },
+        { title: "Two", content: "" },
+      ],
+    })
+  );
+  const tabs = root.querySelectorAll('[role="tab"]');
+  for (const trigger of tabs) {
+    expect(
+      document.getElementById(trigger.getAttribute("aria-controls"))
+    ).not.toBeNull();
+  }
+  tabs[1].click();
+  const panel = root.querySelector('[role="tabpanel"]:not([hidden])');
+  expect(panel.getAttribute("aria-labelledby")).toBe(tabs[1].id);
+  expect(panel.textContent).toBe("");
+});
+
+test("tips follow a target scrolled inside a container", () => {
+  const { tips } = loadLayer();
+  const container = document.createElement("div");
+  const target = document.createElement("button");
+  container.appendChild(target);
+  document.body.appendChild(container);
+  let top = 200;
+  target.getBoundingClientRect = () => ({ top, right: 200, height: 20 });
+  const root = queryLayer(tips("Hint", target));
+  expect(root.style.top).toBe("210px");
+  top = 100;
+  container.dispatchEvent(new Event("scroll"));
+  expect(root.style.top).toBe("110px");
+});
+
 test("open renders a dialog and close removes it", () => {
   jest.useFakeTimers();
   const { open, close } = loadLayer();

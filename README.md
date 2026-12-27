@@ -24,16 +24,31 @@ npm install layer-esm
 
 ## Usage
 
+Each example shows a "Saved" message with a success icon. The message closes after 3 seconds.
+
+### npm
+
+If you use a bundler, install `layer-esm` and import `msg` in your app.
+
 ```javascript
-import { close, confirm, load, msg } from "layer-esm";
+import { msg } from "layer-esm";
 
-const loadingIndex = load();
-
-confirm("Continue?", {}, () => {
-  msg("Confirmed", { icon: "success" });
-  close(loadingIndex);
-});
+msg("Saved", { icon: "success" });
 ```
+
+### CDN (ES module)
+
+For a plain HTML page, use a module script to import `msg` from jsDelivr. No build step is required.
+
+```html
+<script type="module">
+  import { msg } from "https://cdn.jsdelivr.net/npm/layer-esm@latest/+esm";
+
+  msg("Saved", { icon: "success" });
+</script>
+```
+
+To host the code yourself, bundle the npm example with its dependencies and serve the output from your own site.
 
 ## Icons
 
