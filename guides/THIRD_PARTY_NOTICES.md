@@ -1,8 +1,18 @@
 # Third-Party Notices
 
+## Standalone browser bundle
+
+`dist/layer.min.js` also bundles these components under the MIT license reproduced below:
+
+- React, React DOM, and Scheduler: Copyright (c) Meta Platforms, Inc. and affiliates.
+- styled-components: Copyright (c) 2016-present Glen Maddern and Maximilian Stoiber
+- Stylis: Copyright (c) 2016-present Sultan Tarimo
+- @emotion/is-prop-valid and @emotion/memoize: Copyright (c) Emotion team and other contributors
+- Mazey: Copyright (c) 2018-2025 Cheng
+
 ## Bootstrap Icons 1.13.1
 
-This package embeds a selected subset of Bootstrap Icons under the following license.
+All builds embed selected Bootstrap Icons.
 
 The MIT License (MIT)
 

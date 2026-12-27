@@ -115,6 +115,7 @@ module.exports = deepFreeze({
     guidesSource: `${githubUrl}/blob/main/guides/`,
     npm: npmUrl,
     cdnEsm: `https://cdn.jsdelivr.net/npm/${pkg.name}@latest/+esm`,
+    cdnGlobal: `https://cdn.jsdelivr.net/npm/${pkg.name}@latest/${pkg.jsdelivr}`,
     license: `${githubUrl}/blob/main/LICENSE`,
     sitemap: new URL("sitemap.xml", siteUrl).href,
   },

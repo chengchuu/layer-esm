@@ -36,7 +36,7 @@ import { msg } from "layer-esm";
 msg("Saved", { icon: "success" });
 ```
 
-### CDN (ES module)
+### CDN (ES Module)
 
 For a plain HTML page, use a module script to import `msg` from jsDelivr. No build step is required.
 
@@ -48,7 +48,20 @@ For a plain HTML page, use a module script to import `msg` from jsDelivr. No bui
 </script>
 ```
 
-To host the code yourself, bundle the npm example with its dependencies and serve the output from your own site.
+### CDN (Global Build)
+
+Place both scripts just before `</body>`, in this order. The standalone script includes all dependencies and exposes `window.layer`.
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/layer-esm@latest/dist/layer.min.js"></script>
+<script>
+  layer.msg("Saved", { icon: "success" });
+</script>
+```
+
+Use one build per page. If `layer` already exists, the script throws an error without replacing it. Use the ES module instead.
+
+In production, replace `@latest` with an exact version or download [layer.min.js](https://cdn.jsdelivr.net/npm/layer-esm@latest/dist/layer.min.js) and serve it yourself.
 
 ## Icons
 

@@ -17,6 +17,7 @@ const siteImageEntries = [
 const templateParameters = {
   API_URL: projectConfig.site.pages.api.url,
   CDN_ESM_URL: projectConfig.urls.cdnEsm,
+  CDN_GLOBAL_URL: projectConfig.urls.cdnGlobal,
   DISPLAY_NAME: projectConfig.brand.displayName,
   FAVICON_URL: `${pagesBase}images/${projectConfig.assets.faviconFile}`,
   GITHUB_URL: projectConfig.urls.github,

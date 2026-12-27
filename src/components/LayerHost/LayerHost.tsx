@@ -69,27 +69,28 @@ const BootstrapIcon = ({ descriptor }: { descriptor: LayerIconDescriptor }) => (
   </svg>
 );
 
+const isAvailableForFocus = (element: HTMLElement): boolean => {
+  if (
+    element.matches(":disabled") ||
+    element.closest('[hidden], [inert], [aria-hidden="true"]')
+  )
+    return false;
+  const view = element.ownerDocument.defaultView;
+  const visibility = view?.getComputedStyle(element).visibility;
+  if (visibility === "hidden" || visibility === "collapse") return false;
+  for (
+    let current: HTMLElement | null = element;
+    current;
+    current = current.parentElement
+  ) {
+    if (view?.getComputedStyle(current).display === "none") return false;
+  }
+  return true;
+};
+
 const focusableElements = (root: HTMLElement): HTMLElement[] =>
   Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE))
-    .filter((element) => {
-      if (
-        element.tabIndex < 0 ||
-        element.matches(":disabled") ||
-        element.closest('[hidden], [inert], [aria-hidden="true"]')
-      )
-        return false;
-      const view = element.ownerDocument.defaultView;
-      const visibility = view?.getComputedStyle(element).visibility;
-      if (visibility === "hidden" || visibility === "collapse") return false;
-      for (
-        let current: HTMLElement | null = element;
-        current;
-        current = current.parentElement
-      ) {
-        if (view?.getComputedStyle(current).display === "none") return false;
-      }
-      return true;
-    })
+    .filter((element) => element.tabIndex >= 0 && isAvailableForFocus(element))
     .sort((left, right) => {
       const leftOrder =
         left.tabIndex > 0 ? left.tabIndex : Number.MAX_SAFE_INTEGER;
@@ -346,11 +347,18 @@ const LayerView = ({
       record.windowState === "minimized"
     )
       return;
-    const focusables = focusableElements(root);
-    const previous = focusables.find(
-      (element) => element === lastFocused.current
-    );
-    (previous ?? focusables[0] ?? root).focus();
+    // The previous control may be programmatically focusable but not tabbable.
+    const previous = lastFocused.current;
+    if (
+      previous &&
+      previous !== root &&
+      root.contains(previous) &&
+      isAvailableForFocus(previous)
+    ) {
+      previous.focus();
+    }
+    if (!root.contains(doc.activeElement) || doc.activeElement === root)
+      (focusableElements(root)[0] ?? root).focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
       if (event.key === "Escape") {
@@ -370,19 +378,23 @@ const LayerView = ({
       }
       const first = current[0];
       const last = current[current.length - 1];
-      if (
-        event.shiftKey &&
-        (doc.activeElement === first || !root.contains(doc.activeElement))
-      ) {
-        event.preventDefault();
-        last.focus();
-      } else if (
-        !event.shiftKey &&
-        (doc.activeElement === last || !root.contains(doc.activeElement))
-      ) {
-        event.preventDefault();
-        first.focus();
+      const active = doc.activeElement;
+      const boundary = event.shiftKey ? first : last;
+      if (active && root.contains(active) && active !== boundary) {
+        if (current.some((element) => element === active)) return;
+        // From a non-Tab stop, allow native navigation within the dialog.
+        const direction = event.shiftKey
+          ? Node.DOCUMENT_POSITION_PRECEDING
+          : Node.DOCUMENT_POSITION_FOLLOWING;
+        if (
+          current.some(
+            (element) => active.compareDocumentPosition(element) & direction
+          )
+        )
+          return;
       }
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
     };
     doc.addEventListener("keydown", onKeyDown);
     return () => doc.removeEventListener("keydown", onKeyDown);

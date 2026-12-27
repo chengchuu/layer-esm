@@ -6,6 +6,8 @@ const pkg = require("../package.json");
 
 test("package files include every declared entry point and source map", () => {
   const publishedFiles = new Set(pkg.files);
+  expect(pkg.jsdelivr).toBe("dist/layer.min.js");
+  expect(publishedFiles).toContain(pkg.jsdelivr);
   const entryPoints = [pkg.main, pkg.module, pkg.types].map((file) =>
     file.replace(/^\.\//, "")
   );
@@ -37,8 +39,8 @@ test("package includes the Bootstrap Icons notice without runtime icon assets", 
 });
 
 test("built formats embed icon paths and declarations expose named icons", () => {
-  const bundles = ["dist/index.mjs", "dist/index.cjs"].map((file) =>
-    fs.readFileSync(path.resolve(__dirname, "..", file), "utf8")
+  const bundles = ["dist/index.mjs", "dist/index.cjs", pkg.jsdelivr].map(
+    (file) => fs.readFileSync(path.resolve(__dirname, "..", file), "utf8")
   );
   const declaration = fs.readFileSync(
     path.resolve(__dirname, "../dist/index.d.ts"),

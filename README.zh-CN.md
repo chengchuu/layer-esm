@@ -25,7 +25,7 @@ npm install layer-esm
 
 ## 用法
 
-以下两种写法都会显示 "Saved" 提示，并附上成功图标。提示会在 3 秒后自动关闭。
+以下三种写法都会显示带有成功图标的"Saved"提示。提示会在 3 秒后自动关闭。
 
 ### npm
 
@@ -49,7 +49,20 @@ msg("Saved", { icon: "success" });
 </script>
 ```
 
-如需自行托管，请将 npm 示例中的代码和依赖一起打包，再将生成的文件部署到自己的服务器上。
+### CDN (全局变量)
+
+将以下两段脚本按顺序放在 `</body>` 前。第一段脚本已包含所有依赖，加载后即可通过全局变量 `layer` 调用 API。
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/layer-esm@latest/dist/layer.min.js"></script>
+<script>
+  layer.msg("Saved", { icon: "success" });
+</script>
+```
+
+同一页面只需选择一种引入方式。如果页面已有全局变量 `layer`，脚本会报错，不会覆盖原有变量。此时请改用 ES 模块。
+
+在生产环境中，请将 `@latest` 替换为具体版本号。也可以下载 [layer.min.js](https://cdn.jsdelivr.net/npm/layer-esm@latest/dist/layer.min.js)，部署到自己的服务器上。
 
 ## 图标
 

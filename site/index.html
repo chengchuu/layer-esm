@@ -273,7 +273,7 @@ msg("Saved", { icon: "success" });</code></pre>
               </div>
             </div>
             <div class="col-lg-4">
-              <h3 class="h5" id="usage-module">CDN (ES module)</h3>
+              <h3 class="h5" id="usage-module">CDN (ES Module)</h3>
               <p class="mb-0">
                 For a plain HTML page, use a module script to import
                 <code>msg</code> from jsDelivr. No build step is required.
@@ -303,11 +303,44 @@ msg("Saved", { icon: "success" });</code></pre>
 &lt;/script&gt;</code></pre>
               </div>
             </div>
+            <div class="col-lg-4">
+              <h3 class="h5" id="usage-global">CDN (Global Build)</h3>
+              <p class="mb-0">
+                Place both scripts at the end of the page body, in this order.
+                The standalone script includes all dependencies and exposes
+                <code>window.layer</code>. If the page already uses that name,
+                use the ES module instead.
+              </p>
+            </div>
+            <div class="col-lg-8">
+              <div class="code-panel">
+                <div class="code-panel-header">
+                  <span>HTML</span>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-light"
+                    data-copy-code
+                    aria-label="Copy global build example"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <pre
+                  tabindex="0"
+                  role="region"
+                  aria-labelledby="usage-global"
+                ><code>&lt;script src="<%= CDN_GLOBAL_URL %>"&gt;&lt;/script&gt;
+&lt;script&gt;
+  layer.msg("Saved", { icon: "success" });
+&lt;/script&gt;</code></pre>
+              </div>
+            </div>
           </div>
           <p class="mt-4 mb-0">
-            To host the code yourself, build the npm example with your bundler
-            and serve the output from your own site.
-            <a href="./api/">Explore the API documentation</a>.
+            Use one build per page. In production, replace <code>@latest</code>
+            with an exact version or download
+            <a href="<%= CDN_GLOBAL_URL %>">layer.min.js</a> and serve it
+            yourself. <a href="./api/">Explore the API documentation</a>.
           </p>
         </div>
       </section>

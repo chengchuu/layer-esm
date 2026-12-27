@@ -158,6 +158,50 @@ test("raising and closing an older dialog keeps focus in the remaining dialog", 
   expect(document.activeElement).toBe(trigger);
 });
 
+test.each([true, false])(
+  "focus skips a parent still exiting when its child closes (animated: %s)",
+  (isOutAnim) => {
+    jest.useFakeTimers();
+    const { open, close } = loadLayer();
+    const trigger = document.createElement("button");
+    document.body.appendChild(trigger);
+    trigger.focus();
+    const first = open();
+    const second = open({ isOutAnim });
+    close(first);
+    close(second);
+    expect(document.activeElement).toBe(trigger);
+    const next = open({ isOutAnim: false });
+    jest.runOnlyPendingTimers();
+    close(next);
+    expect(document.activeElement).toBe(trigger);
+  }
+);
+
+test("a nested dialog restores programmatic focus without adding a Tab stop", () => {
+  const { open, close } = loadLayer();
+  const parent = queryLayer(
+    open({
+      closeBtn: false,
+      content: '<button tabindex="-1">Details</button><button>Next</button>',
+    })
+  );
+  const [trigger, next] = parent.querySelectorAll("button");
+  expect(document.activeElement).toBe(next);
+  trigger.focus();
+  close(open({ isOutAnim: false }));
+  expect(document.activeElement).toBe(trigger);
+  const tab = new KeyboardEvent("keydown", {
+    key: "Tab",
+    shiftKey: true,
+    cancelable: true,
+    bubbles: true,
+  });
+  trigger.dispatchEvent(tab);
+  expect(tab.defaultPrevented).toBe(true);
+  expect(document.activeElement).toBe(next);
+});
+
 test("a closing dialog returns focus without overriding the user's next choice", () => {
   jest.useFakeTimers();
   const { open, close } = loadLayer();

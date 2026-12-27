@@ -9,9 +9,9 @@ This file applies to work inside `layer-esm/` only. The repository is an indepen
 ## Product contracts
 
 - Preserve the flat root API and its default export. Public functions include `open`, `close`, `closeAll`, `alert`, `confirm`, `msg`, `load`, `tips`, `prompt`, `tab`, `config`, and the related helpers and types exported from `src/index.ts`.
-- Do not reintroduce `window.layer`, jQuery, external runtime CSS, images, fonts, icon fonts, or CDN dependencies. A locally installed icon library may be used only when the required SVG definitions are embedded in the package build with no consumer stylesheet, font, asset request, or runtime dependency.
-- Keep imports SSR-safe: do not access `window`, `document`, or create a React root during module evaluation. Display APIs may require a browser `Document` when invoked.
-- Keep React, React DOM, styled-components, and Mazey as runtime dependencies. Rollup externalizes them; do not silently bundle them or move them to peer-only dependencies.
+- Only the standalone browser script may expose the default API as `window.layer`. Reject name collisions before initializing the bundle. Do not add jQuery or require external runtime CSS, images, fonts, icon fonts, or CDN requests. Embed selected SVG definitions at build time.
+- Keep ESM and CommonJS imports SSR-safe and free of global assignments. No build may create a React root during module evaluation. Display APIs require a browser `Document`.
+- Keep React, React DOM, styled-components, and Mazey as runtime dependencies. Rollup externalizes them for ESM and CommonJS. Only the standalone library build bundles them; keep its third-party notices current.
 - String layer content, tooltip content, and tab content remain trusted HTML for Layer compatibility. Centralize any `dangerouslySetInnerHTML` use, never claim that the package sanitizes markup, and keep titles, buttons, prompt labels, and other text-only fields escaped.
 - Preserve accessibility and lifecycle behavior: dialog semantics, focus trapping and restoration, Escape handling, live regions, reduced motion, idempotent close operations, timer cleanup, and stacked-layer ordering.
 - Preserve multi-`Document` support and move actual `HTMLElement` content without cloning it; restore moved nodes and their existing listeners on close.
@@ -41,12 +41,12 @@ This file applies to work inside `layer-esm/` only. The repository is an indepen
 
 Do not hand-edit generated output:
 
-- `dist/` — publishable CJS, ESM, source maps, and TypeScript declarations produced by Rollup.
+- `dist/` — Rollup produces CJS, ESM, source maps, and TypeScript declarations. Webpack then bundles `dist/index.mjs` into the standalone `dist/layer.min.js` IIFE.
 - `dist-dev/` — Webpack site and playground output.
 - `docs/` — final GitHub Pages artifact assembled from TypeDoc, Webpack output, assets, and generated SEO/PWA files.
 - `coverage/` — Jest coverage output.
 
-The public package entrypoints must remain aligned across `package.json`, `src/index.ts`, `scripts/rollup.config.mjs`, `dist/index.mjs`, `dist/index.cjs`, and `dist/index.d.ts`. Rollup keeps runtime dependencies external and emits ESM, CommonJS, declarations, and source maps. The `files` allowlist controls the npm tarball.
+Keep `package.json`, `src/index.ts`, `scripts/rollup.config.mjs`, and `scripts/webpack.config.browser.cjs` aligned. The `files` allowlist controls the npm tarball. The `jsdelivr` field identifies the standalone script; do not redirect module imports to it.
 
 ## Development and validation
 

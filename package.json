@@ -5,6 +5,7 @@
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
+  "jsdelivr": "dist/layer.min.js",
   "typings": "./dist/index.d.ts",
   "types": "./dist/index.d.ts",
   "mainEntryPointFilePath": "./dist/index.d.ts",
@@ -17,6 +18,7 @@
     "dist/index.d.ts",
     "dist/index.mjs",
     "dist/index.mjs.map",
+    "dist/layer.min.js",
     "README.md",
     "LICENSE",
     "guides/THIRD_PARTY_NOTICES.md"
@@ -31,7 +33,7 @@
   },
   "scripts": {
     "dev": "webpack-dev-server --config ./scripts/webpack.config.dev.cjs",
-    "build": "npm run icons:check && cross-env SCRIPTS_NPM_PACKAGE_VERSION=$npm_package_version rollup --config ./scripts/rollup.config.mjs",
+    "build": "npm run icons:check && cross-env SCRIPTS_NPM_PACKAGE_VERSION=$npm_package_version rollup --config ./scripts/rollup.config.mjs && webpack --config ./scripts/webpack.config.browser.cjs",
     "build:dev": "webpack --config ./scripts/webpack.config.dev.cjs",
     "build:site": "cross-env GITHUB_PAGES=true webpack --mode production --config ./scripts/webpack.config.dev.cjs",
     "test": "jest",
@@ -110,6 +112,7 @@
     "jest-environment-jsdom": "^29.7.0",
     "lint-staged": "^16.4.0",
     "mini-css-extract-plugin": "^2.9.2",
+    "minimizer-webpack-plugin": "^5.6.1",
     "prettier": "^2.8.8",
     "rollup": "^3.29.4",
     "rollup-plugin-dts": "^6.1.0",

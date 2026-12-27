@@ -435,11 +435,11 @@ Prefer the specialized API when it matches. Do not choose `open` merely for flex
 
 - **Purpose:** Compatibility object containing version `v`, next-index and z-index getters, and every callable runtime helper except theme constants and `layerStyles`.
 - **Parameters/return/callbacks:** Delegates to the selected member API.
-- **Typical use:** Existing code already established around a local Layer object.
+- **Typical use:** Existing default imports or a plain HTML page using the standalone browser build. The classic script `dist/layer.min.js` bundles its dependencies and exposes this object directly as `window.layer`. ESM and CommonJS do not create this global.
 - **Important options:** Prefer the named helper documentation above.
 - **Accessibility/security/DOM:** Identical to the invoked member.
-- **Common mistakes:** Assigning it to `window.layer`, using namespace-style access in new code, or assuming `index` is the index of a safely owned current dialog.
-- **Example:** Prefer `import { confirm } from "layer-esm";` rather than a new default-import wrapper.
+- **Common mistakes:** Mixing builds, calling `layer.default.msg`, or assuming `index` identifies an owned dialog. The script throws if `layer` already exists; use the ES module in that case.
+- **Example:** After loading the standalone script at the end of the page body, call `layer.msg("Saved", { icon: "success" });`. For modules, prefer `import { msg } from "layer-esm";`.
 - **Do not use when:** Direct named imports are available; they make usage and tree shaking clearer.
 
 ## Public types

@@ -127,7 +127,7 @@ export class LayerDocumentHost {
   private styleElements(): Set<HTMLStyleElement> {
     return new Set(
       this.document.head.querySelectorAll<HTMLStyleElement>(
-        "style[data-styled]"
+        "style[data-styled-version]"
       )
     );
   }

@@ -12,6 +12,7 @@ beforeEach(() => {
     .slice(html.indexOf("<main"), html.indexOf("</main>"))
     .replaceAll("<%= PACKAGE_NAME %>", project.package.name)
     .replaceAll("<%= CDN_ESM_URL %>", project.urls.cdnEsm)
+    .replaceAll("<%= CDN_GLOBAL_URL %>", project.urls.cdnGlobal)
     .replaceAll("<%= INSTALL_COMMAND %>", project.package.installCommand);
   jest.isolateModules(() => require("../site/index.ts"));
 });
@@ -29,7 +30,7 @@ test("homepage examples copy the displayed code without running CDN scripts", as
   });
   expect(document.querySelector("#usage script")).toBeNull();
   const panels = document.querySelectorAll(".code-panel");
-  expect(panels).toHaveLength(3);
+  expect(panels).toHaveLength(4);
   for (const panel of panels) {
     const code = panel.querySelector("code").textContent;
     panel.querySelector("button").click();
@@ -41,6 +42,15 @@ test("homepage examples copy the displayed code without running CDN scripts", as
   expect(snippets[0]).toBe(project.package.installCommand);
   expect(snippets[1]).toContain('import { msg } from "layer-esm"');
   expect(snippets[2]).toContain(`from "${project.urls.cdnEsm}"`);
+  expect(snippets[3]).toBe(`<script src="${project.urls.cdnGlobal}"></script>
+<script>
+  layer.msg("Saved", { icon: "success" });
+</script>`);
+  for (const file of ["README.md", "README.zh-CN.md"]) {
+    expect(readFileSync(path.join(__dirname, "..", file), "utf8")).toContain(
+      snippets[3]
+    );
+  }
   for (const snippet of snippets.slice(1)) {
     expect(snippet).toContain('msg("Saved", { icon: "success" });');
   }

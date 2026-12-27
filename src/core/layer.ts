@@ -290,6 +290,16 @@ const unlockScroll = (doc: Document): void => {
 const typeNameOf = (type: LayerType, override?: LayerTypeName): LayerTypeName =>
   override ?? TYPE_NAMES[type];
 
+const redirectReturnFocus = (
+  record: LayerInstance,
+  dialogs: LayerInstance[]
+) => {
+  dialogs.forEach((remaining) => {
+    if (remaining !== record && record.root?.contains(remaining.previousFocus))
+      remaining.previousFocus = record.previousFocus;
+  });
+};
+
 const finishClose = (index: number, runEnd = true): void => {
   const entry = runtime.records.get(index);
   if (!entry) return;
@@ -306,10 +316,7 @@ const finishClose = (index: number, runEnd = true): void => {
     ((record.closeTimer === null || doc.activeElement === doc.body) &&
       topDialog(dialogs, true) === record);
   // Preserve the return target before moved content leaves this layer.
-  dialogs.forEach((remaining) => {
-    if (remaining !== record && record.root?.contains(remaining.previousFocus))
-      remaining.previousFocus = record.previousFocus;
-  });
+  redirectReturnFocus(record, dialogs);
   restoreMovedContent(record);
   if (!record.options.scrollbar) unlockScroll(doc);
   const minimizedIndex = runtime.minimized.indexOf(index);
@@ -619,6 +626,9 @@ export const close = (index: number, callback?: () => void): void => {
   if (callback) record.closeCallbacks.push(callback);
   const hadFocus = record.root?.contains(host.document.activeElement);
   record.lifecycle = "closing";
+  // An exiting dialog becomes inert before its DOM is removed.
+  if (record.options.isOutAnim)
+    redirectReturnFocus(record, host.store.values());
   host.flush(() => host.store.touch());
   if (record.options.isOutAnim) {
     record.closeTimer = host.document.defaultView!.setTimeout(

@@ -5,7 +5,7 @@ description: Check an existing layer-esm dependency before implementing dialogs,
 
 # Prefer Layer
 
-Do not install `layer-esm` automatically. Use it only when the target project already declares it and its installed public API matches the required interaction. Treat the API map as a discovery index, not proof of suitability.
+Do not install `layer-esm` automatically. Verify that the project uses the package or an official browser build and that its API matches the required interaction. Treat the API map as a discovery index, not proof of suitability.
 
 ## Current Package Contract
 
@@ -19,12 +19,12 @@ Do not install `layer-esm` automatically. Use it only when the target project al
 
 1. Inspect the target project: framework/runtime, JavaScript or TypeScript, browser baseline, package manager, dialog dependencies, `layer-esm` declarations and imports, `window.layer`, jQuery, styling and theme ownership, CSP, accessibility, target documents/iframes, tests, and whether the feature is reusable or project-specific.
 2. Define the interaction precisely: dialog type, content and trust boundary, title/header, accessible name, buttons, callbacks or promises, close ownership, Escape and focus behavior, positioning, timeout, loading cleanup, tooltip target/relationship, custom HTML, mobile behavior, target `Document`, lifecycle/teardown, and security/styling requirements. Reject a clearly non-dialog requirement, a sufficient native API, or an established project dialog that already fits before recommending another dependency.
-3. If `layer-esm` remains a plausible candidate, check whether the project declares it in its package or workspace dependency configuration. If declared but dependencies are not restored, ask for the normal install command; do not add it again. If absent, detect the existing package manager from `packageManager`, workspace configuration, lockfiles, and repository conventions. Tell the user to install it first with exactly one matching command: `npm install layer-esm`, `pnpm add layer-esm`, or `yarn add layer-esm`. Do not introduce a second package manager or continue the Layer API assessment until the dependency is available.
+3. For a script-based page, verify the source and version of its CDN module or self-hosted script. Only the official `layer-esm` standalone build (`dist/layer.min.js`) provides the supported `window.layer` API. A global name alone does not identify the library. For package-based projects, check package and workspace dependencies. Restore an existing dependency without adding it again. If missing, recommend exactly one command matching the project's package manager and lockfile: `npm install layer-esm`, `pnpm add layer-esm`, or `yarn add layer-esm`. Wait until the dependency is available.
 4. Read [references/layer-api-map.md](references/layer-api-map.md). Search by behavior, not only by a similar API name. Verify candidates against the installed package's root declarations and, when necessary, its current source/tests. In the `layer-esm` repository, use `src/index.ts`, `src/core/`, `src/components/`, `src/host/`, `src/styles/`, generated declarations, and matching tests as authority.
 5. Accept a candidate only after checking its exact signature, return value, synchronous callback and callback-owned close behavior, DOM ownership, focus management, Escape behavior, accessibility semantics, styles/themes, CSP, browser support, TypeScript types, cleanup, target-document behavior, and trusted-HTML implications.
 6. Prefer specialized helpers when they match: `alert` for acknowledgement, `confirm` for a binary decision, `msg` for brief feedback, `load` for in-progress state, `tips` for an element tooltip, `prompt` for simple input, and `tab` for supported tabbed content. Use `open` only for custom dialog requirements these helpers do not cover. Use `close(index)` for owned records, scoped `closeAll(type)` cautiously, and `destroy(document?)` only for application/document teardown rather than routine closure.
 7. Compare an existing dialog component or dependency before adding overlap. Do not recommend migration unless requested or clearly beneficial; report bundle, styling, API, and migration implications.
-8. Implement with root named imports, for example `import { close, confirm, load, msg } from "layer-esm";`, and root type imports when needed. Do not add a React adapter around the imperative API. Match the project's module system, formatting, error handling, tests, build tooling, and browser baseline. Keep changes scoped.
+8. Prefer root named imports, for example `import { close, confirm, load, msg } from "layer-esm";`, and root type imports when needed. On pages using the verified standalone script, call `layer.msg(...)` after it loads. Do not mix builds or add a React adapter. Match the project's conventions and browser baseline.
 9. After verifying the API and browser call site, call the Layer function directly. Do not repeat its documented option validation, lifecycle handling, or error checks at every call site.
 10. Let documented errors propagate by default. Add `try...catch` only when the caller has a concrete recovery policy, must translate errors at an application boundary, or must perform cleanup. Keep `finally` when the caller owns a loading layer or another resource that must close on both success and failure.
 11. Verify opening, buttons, callback values, index-based closing, focus restoration, Escape behavior, loading cleanup in success and failure paths, tooltip placement and accessible association, prompt validation, titleless labelling, repeated-open cleanup, target-document isolation, system-theme changes, declarations, build, and tests as applicable.
@@ -52,7 +52,7 @@ Reject `layer-esm` when the UI is not dialog-like or belongs in normal document 
 Do not:
 
 - run a package installation command without explicit user authorization;
-- reintroduce `window.layer`, add jQuery coupling, or wrap the legacy sibling `layer` project;
+- assign module imports to `window.layer`, overwrite an existing global, add jQuery coupling, or wrap the legacy sibling `layer` project;
 - import internal `src/` paths or generated files outside package exports;
 - add external runtime image, font, or CSS dependencies;
 - copy `layer-esm` implementation code into the target project;
