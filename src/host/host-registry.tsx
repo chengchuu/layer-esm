@@ -95,7 +95,11 @@ export class LayerDocumentHost {
     this.media = null;
     if (this.config.theme === "system") {
       const view = this.document.defaultView;
-      this.media = view?.matchMedia?.("(prefers-color-scheme: dark)") ?? null;
+      try {
+        this.media = view?.matchMedia?.("(prefers-color-scheme: dark)") ?? null;
+      } catch {
+        // Keep the light fallback when the browser blocks media queries.
+      }
       this.removeThemeListener = listenMediaQueryChanges(
         this.media,
         this.onThemeChange
@@ -123,7 +127,7 @@ export class LayerDocumentHost {
   private styleElements(): Set<HTMLStyleElement> {
     return new Set(
       this.document.head.querySelectorAll<HTMLStyleElement>(
-        "style[data-styled]"
+        "style[data-styled-version]"
       )
     );
   }

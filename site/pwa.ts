@@ -71,7 +71,12 @@ export function initializeInstallExperience(
     documentRef.querySelectorAll<HTMLElement>("[data-pwa-install-help]")
   );
   const announce = statusAnnouncer(documentRef);
-  const displayMode = windowRef.matchMedia("(display-mode: standalone)");
+  let displayMode: MediaQueryList | null = null;
+  try {
+    displayMode = windowRef.matchMedia("(display-mode: standalone)");
+  } catch {
+    // Install events still work when the browser blocks media queries.
+  }
   const standaloneOptions = {
     environment: {
       window: windowRef,

@@ -343,7 +343,7 @@ function validateSite() {
       file: path.join(docs, "index.html"),
       canonical: sitePages.home.url,
       requiredLinks: [
-        "#installation",
+        "#install",
         "#usage",
         "./api/",
         "./playground/",
@@ -368,7 +368,7 @@ function validateSite() {
       canonical: sitePages.playground.url,
       requiredLinks: [
         "../",
-        "../#installation",
+        "../#install",
         "../#usage",
         "../api/",
         projectConfig.urls.github,

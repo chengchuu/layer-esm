@@ -94,7 +94,7 @@
                 <a class="nav-link" href="./playground/">Playground</a>
               </li>
               <li class="nav-item">
-                <a class="nav-link" href="#installation">Installation</a>
+                <a class="nav-link" href="#install">Install</a>
               </li>
               <li class="nav-item">
                 <a class="nav-link" href="#usage">Usage</a>
@@ -200,14 +200,14 @@
         </div>
       </section>
       <section
-        id="installation"
+        id="install"
         class="section-band section-band--muted"
-        aria-labelledby="installation-title"
+        aria-labelledby="install-title"
       >
         <div class="container">
           <div class="row g-4 align-items-center">
             <div class="col-lg-5">
-              <h2 id="installation-title">Install from npm</h2>
+              <h2 id="install-title">Install from npm</h2>
               <p>
                 Add <code>layer-esm</code> to a browser application that uses a
                 package manager and bundler.
@@ -217,51 +217,131 @@
             <div class="col-lg-7">
               <div class="code-panel">
                 <div class="code-panel-header">
-                  <span>Terminal</span
-                  ><button
+                  <span>Terminal</span>
+                  <button
                     class="btn btn-sm btn-outline-light"
                     type="button"
-                    data-copy-install
+                    data-copy-code
                   >
                     Copy command
                   </button>
                 </div>
                 <pre><code><%= INSTALL_COMMAND %></code></pre>
               </div>
-              <p
-                class="visually-hidden"
-                aria-live="polite"
-                data-copy-status
-              ></p>
             </div>
           </div>
         </div>
       </section>
       <section id="usage" class="section-band" aria-labelledby="usage-title">
         <div class="container">
-          <div class="row g-4 align-items-center">
-            <div class="col-lg-5">
-              <h2 id="usage-title">Usage</h2>
-              <p>
-                Import only the helpers you need. This example opens a
-                confirmation, reports success, and closes a loading layer.
+          <div class="section-heading">
+            <h2 id="usage-title">Usage</h2>
+            <p>
+              Each example shows a "Saved" message with a success icon. The
+              message closes after 3 seconds.
+            </p>
+          </div>
+          <div class="row g-4">
+            <div class="col-lg-4">
+              <h3 class="h5" id="usage-npm">npm</h3>
+              <p class="mb-0">
+                If you use a bundler,
+                <a href="#install">install the package</a> and import
+                <code>msg</code> in your app.
               </p>
-              <a href="./api/">Explore every exported function and type</a>
             </div>
-            <div class="col-lg-7">
+            <div class="col-lg-8">
               <div class="code-panel">
-                <div class="code-panel-header"><span>TypeScript</span></div>
-                <pre><code>import { close, confirm, load, msg } from "layer-esm";
+                <div class="code-panel-header">
+                  <span>JavaScript</span>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-light"
+                    data-copy-code
+                    aria-label="Copy npm example"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <pre
+                  tabindex="0"
+                  role="region"
+                  aria-labelledby="usage-npm"
+                ><code>import { msg } from "<%= PACKAGE_NAME %>";
 
-const loadingIndex = load();
+msg("Saved", { icon: "success" });</code></pre>
+              </div>
+            </div>
+            <div class="col-lg-4">
+              <h3 class="h5" id="usage-module">CDN (ES Module)</h3>
+              <p class="mb-0">
+                For a plain HTML page, use a module script to import
+                <code>msg</code> from jsDelivr. No build step is required.
+              </p>
+            </div>
+            <div class="col-lg-8">
+              <div class="code-panel">
+                <div class="code-panel-header">
+                  <span>HTML</span>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-light"
+                    data-copy-code
+                    aria-label="Copy ES module example"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <pre
+                  tabindex="0"
+                  role="region"
+                  aria-labelledby="usage-module"
+                ><code>&lt;script type="module"&gt;
+  import { msg } from "<%= CDN_ESM_URL %>";
 
-confirm("Continue?", {}, () =&gt; {
-  msg("Confirmed");
-  close(loadingIndex);
-});</code></pre>
+  msg("Saved", { icon: "success" });
+&lt;/script&gt;</code></pre>
+              </div>
+            </div>
+            <div class="col-lg-4">
+              <h3 class="h5" id="usage-global">CDN (Global Build)</h3>
+              <p class="mb-0">
+                Place both scripts at the end of the page body, in this order.
+                The standalone script includes all dependencies and exposes
+                <code>window.layer</code>. If the page already uses that name,
+                use the ES module instead.
+              </p>
+            </div>
+            <div class="col-lg-8">
+              <div class="code-panel">
+                <div class="code-panel-header">
+                  <span>HTML</span>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-light"
+                    data-copy-code
+                    aria-label="Copy global build example"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <pre
+                  tabindex="0"
+                  role="region"
+                  aria-labelledby="usage-global"
+                ><code>&lt;script src="<%= CDN_GLOBAL_URL %>"&gt;&lt;/script&gt;
+&lt;script&gt;
+  layer.msg("Saved", { icon: "success" });
+&lt;/script&gt;</code></pre>
               </div>
             </div>
           </div>
+          <p class="mt-4 mb-0">
+            Use one build per page. In production, replace <code>@latest</code>
+            with an exact version or download
+            <a href="<%= CDN_GLOBAL_URL %>">layer.min.js</a> and serve it
+            yourself. <a href="./api/">Explore the API documentation</a>.
+          </p>
         </div>
       </section>
       <section

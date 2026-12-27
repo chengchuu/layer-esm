@@ -13,6 +13,7 @@ export type LayerWindowState = "normal" | "minimized" | "full";
 
 export interface MovedContentState {
   node: HTMLElement;
+  ownerDocument: Document;
   parent: Node | null;
   nextSibling: Node | null;
   placeholder: Comment | null;

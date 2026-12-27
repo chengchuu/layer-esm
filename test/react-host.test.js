@@ -331,6 +331,20 @@ test("custom themes supply default shade and tooltip colors", () => {
   ).toBe("rgb(1, 2, 3)");
 });
 
+test("explicit system mode falls back without leaking a host if matchMedia throws", () => {
+  window.matchMedia = () => {
+    throw new Error("Media queries blocked");
+  };
+  const runtime = loadLayer();
+  runtime.config({ theme: "system" });
+  runtime.alert("Fallback");
+  expect(
+    getComputedStyle(document.querySelector(".layer-esm")).backgroundColor
+  ).toBe("rgb(255, 255, 255)");
+  runtime.destroy();
+  expect(document.querySelector("[data-layer-esm-host]")).toBeNull();
+});
+
 test("system theme follows runtime media-query changes", () => {
   let dark = false;
   let listener;

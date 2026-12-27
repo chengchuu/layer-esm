@@ -12,6 +12,7 @@ import type {
 import { escapeHtmlAttribute, getSystemTheme, type ResolvedTheme } from "mazey";
 import type { CSSProperties } from "react";
 import { LayerDocumentHost } from "../host/host-registry";
+import { topDialog } from "../store/layer-store";
 import type {
   LayerInstance,
   LayerTypeName,
@@ -92,9 +93,9 @@ const runtime = {
 };
 
 const ensureDocument = (preferred?: Document): Document => {
-  if (preferred?.body && preferred.head) return preferred;
-  if (typeof document !== "undefined" && document.body && document.head)
-    return document;
+  const target =
+    preferred ?? (typeof document !== "undefined" ? document : undefined);
+  if (target?.defaultView && target.body && target.head) return target;
   throw new Error("layer-esm display APIs require a browser Document");
 };
 
@@ -199,10 +200,8 @@ const normalizeOptions = (options: LayerOptions): NormalizedLayerOptions => {
     maxlength: merged.maxlength ?? 500,
     maxWidthExplicit:
       options.maxWidth !== undefined || runtime.config.maxWidth !== undefined,
-    shadeColorExplicit:
-      Array.isArray(options.shade) || Array.isArray(runtime.config.shade),
-    tipsColorExplicit:
-      Array.isArray(options.tips) || Array.isArray(runtime.config.tips),
+    shadeColorExplicit: Array.isArray(merged.shade),
+    tipsColorExplicit: Array.isArray(options.tips ?? runtime.config.tips),
   };
 };
 
@@ -243,6 +242,7 @@ const prepareMovedContent = (
   if (parent && placeholder) parent.insertBefore(placeholder, content);
   return {
     node: content,
+    ownerDocument: content.ownerDocument,
     parent,
     nextSibling: content.nextSibling,
     placeholder,
@@ -260,6 +260,8 @@ const restoreMovedContent = (record: LayerInstance): void => {
     } else if (nextSibling?.parentNode === parent)
       parent.insertBefore(node, nextSibling);
     else parent.appendChild(node);
+  } else if (record.root?.contains(node)) {
+    moved.ownerDocument.adoptNode(node);
   }
   runtime.movedOwners.delete(node);
   record.movedContent = null;
@@ -288,6 +290,16 @@ const unlockScroll = (doc: Document): void => {
 const typeNameOf = (type: LayerType, override?: LayerTypeName): LayerTypeName =>
   override ?? TYPE_NAMES[type];
 
+const redirectReturnFocus = (
+  record: LayerInstance,
+  dialogs: LayerInstance[]
+) => {
+  dialogs.forEach((remaining) => {
+    if (remaining !== record && record.root?.contains(remaining.previousFocus))
+      remaining.previousFocus = record.previousFocus;
+  });
+};
+
 const finishClose = (index: number, runEnd = true): void => {
   const entry = runtime.records.get(index);
   if (!entry) return;
@@ -296,6 +308,15 @@ const finishClose = (index: number, runEnd = true): void => {
   if (record.timer !== null) doc.defaultView?.clearTimeout(record.timer);
   if (record.closeTimer !== null)
     doc.defaultView?.clearTimeout(record.closeTimer);
+  const dialogs = Array.from(runtime.records.values())
+    .filter((current) => current.host.document === doc)
+    .map((current) => current.record);
+  const shouldRestoreFocus =
+    !!record.root?.contains(doc.activeElement) ||
+    ((record.closeTimer === null || doc.activeElement === doc.body) &&
+      topDialog(dialogs, true) === record);
+  // Preserve the return target before moved content leaves this layer.
+  redirectReturnFocus(record, dialogs);
   restoreMovedContent(record);
   if (!record.options.scrollbar) unlockScroll(doc);
   const minimizedIndex = runtime.minimized.indexOf(index);
@@ -303,31 +324,20 @@ const finishClose = (index: number, runEnd = true): void => {
     runtime.minimized.splice(minimizedIndex, 1);
     reflowMinimized();
   }
-  const topmost = Array.from(runtime.records.values())
-    .filter((current) => current.host.document === doc)
-    .map(({ record: current }) => current)
-    .filter(
-      (current) =>
-        ((current.typeName === "message" && !!current.options.btn) ||
-          (current.typeName !== "message" &&
-            current.typeName !== "loading" &&
-            current.typeName !== "tips")) &&
-        current.lifecycle !== "removed"
-    )
-    .sort((left, right) => right.zIndex - left.zIndex)[0];
-  const shouldRestoreFocus =
-    !!record.root?.contains(doc.activeElement) || topmost === record;
   host.flush(() => host.store.remove(index));
   runtime.records.delete(index);
   record.lifecycle = "removed";
-  // Preserve return-focus chains when an underlying dialog is removed first.
-  runtime.records.forEach(({ record: remaining }) => {
-    if (record.root?.contains(remaining.previousFocus))
-      remaining.previousFocus = record.previousFocus;
-  });
   let callbackError: unknown;
   try {
-    if (shouldRestoreFocus && record.previousFocus?.isConnected)
+    const activeDialog = topDialog(
+      dialogs.filter((current) => current !== record)
+    );
+    // A revealed dialog already resumed focus when the exit animation began.
+    if (
+      shouldRestoreFocus &&
+      !activeDialog &&
+      record.previousFocus?.isConnected
+    )
       record.previousFocus.focus();
   } catch (error) {
     callbackError ??= error;
@@ -445,8 +455,9 @@ export const setTop = (indexOrElement: number | HTMLElement): number => {
     typeof indexOrElement === "number"
       ? indexOrElement
       : Number(
-          indexOrElement.dataset.index ??
-            indexOrElement.closest(".layer-esm")?.getAttribute("data-index")
+          indexOrElement.closest<HTMLElement>(
+            ".layer-esm[data-index], .layer-esm-shade[data-index]"
+          )?.dataset.index
         );
   const entry = runtime.records.get(index);
   if (!entry) return runtime.zIndex;
@@ -562,7 +573,7 @@ export const min = (
   runtime.minimized.push(index);
   entry.host.flush(() => entry.host.store.touch());
   reflowMinimized();
-  record.root?.focus();
+  if (!topDialog(entry.host.store.values())) record.root?.focus();
 };
 
 export const restore = (index: number): void => {
@@ -610,15 +621,27 @@ export const close = (index: number, callback?: () => void): void => {
     callback?.();
     return;
   }
-  if (entry.record.lifecycle === "closing") return;
-  if (callback) entry.record.closeCallbacks.push(callback);
-  entry.record.lifecycle = "closing";
-  entry.host.flush(() => entry.host.store.touch());
-  if (entry.record.options.isOutAnim) {
-    entry.record.closeTimer = entry.host.document.defaultView!.setTimeout(
+  const { host, record } = entry;
+  if (record.lifecycle === "closing") return;
+  if (callback) record.closeCallbacks.push(callback);
+  const hadFocus = record.root?.contains(host.document.activeElement);
+  record.lifecycle = "closing";
+  // An exiting dialog becomes inert before its DOM is removed.
+  if (record.options.isOutAnim)
+    redirectReturnFocus(record, host.store.values());
+  host.flush(() => host.store.touch());
+  if (record.options.isOutAnim) {
+    record.closeTimer = host.document.defaultView!.setTimeout(
       () => finishClose(index),
       CLOSE_ANIMATION_MS
     );
+    // Inert layers lose focus before the exit animation finishes.
+    if (
+      hadFocus &&
+      !topDialog(host.store.values()) &&
+      record.previousFocus?.isConnected
+    )
+      record.previousFocus.focus();
   } else finishClose(index);
 };
 
@@ -763,7 +786,6 @@ export const prompt = (
     input: HTMLInputElement | HTMLTextAreaElement
   ) => void
 ): number => {
-  const maxlength = options.maxlength ?? 500;
   const index = open({
     ...options,
     type: 1,
@@ -772,8 +794,9 @@ export const prompt = (
     btn: ["OK", "Cancel"],
     yes: (current) => {
       const record = runtime.records.get(current)?.record;
-      const input = record?.input;
-      if (!input) return;
+      if (!record?.input) return;
+      const { input } = record;
+      const { maxlength } = record.options;
       const value = input.value;
       if (!value.trim()) {
         input.focus();

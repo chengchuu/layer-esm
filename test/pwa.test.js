@@ -88,6 +88,23 @@ test.each([
   }
 );
 
+test("install prompts still work when display-mode queries throw", () => {
+  renderInstallControls();
+  installMatchMedia();
+  window.matchMedia.mockImplementation(() => {
+    throw new Error("Media queries blocked");
+  });
+  const cleanup = initializeInstallExperience(
+    document,
+    window,
+    navigator,
+    appName
+  );
+  window.dispatchEvent(installPrompt("accepted"));
+  expect(document.querySelector("[data-pwa-install]").hidden).toBe(false);
+  cleanup();
+});
+
 test("fallback help remains when no custom install event is available", () => {
   renderInstallControls();
   installMatchMedia(false);

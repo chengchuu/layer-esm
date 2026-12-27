@@ -1,7 +1,16 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { useSyncExternalStore } from "react";
+import {
+  memo,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { StyleSheetManager, ThemeProvider } from "styled-components";
-import type { LayerStore } from "../../store/layer-store";
+import {
+  isInteractive,
+  topDialog,
+  type LayerStore,
+} from "../../store/layer-store";
 import type { LayerInstance } from "../../store/types";
 import type { LayerTheme } from "../../styles/theme";
 import { resolveLayerIcon, type LayerIconDescriptor } from "../../icons";
@@ -60,27 +69,28 @@ const BootstrapIcon = ({ descriptor }: { descriptor: LayerIconDescriptor }) => (
   </svg>
 );
 
+const isAvailableForFocus = (element: HTMLElement): boolean => {
+  if (
+    element.matches(":disabled") ||
+    element.closest('[hidden], [inert], [aria-hidden="true"]')
+  )
+    return false;
+  const view = element.ownerDocument.defaultView;
+  const visibility = view?.getComputedStyle(element).visibility;
+  if (visibility === "hidden" || visibility === "collapse") return false;
+  for (
+    let current: HTMLElement | null = element;
+    current;
+    current = current.parentElement
+  ) {
+    if (view?.getComputedStyle(current).display === "none") return false;
+  }
+  return true;
+};
+
 const focusableElements = (root: HTMLElement): HTMLElement[] =>
   Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE))
-    .filter((element) => {
-      if (
-        element.tabIndex < 0 ||
-        element.matches(":disabled") ||
-        element.closest('[hidden], [inert], [aria-hidden="true"]')
-      )
-        return false;
-      const view = element.ownerDocument.defaultView;
-      const visibility = view?.getComputedStyle(element).visibility;
-      if (visibility === "hidden" || visibility === "collapse") return false;
-      for (
-        let current: HTMLElement | null = element;
-        current;
-        current = current.parentElement
-      ) {
-        if (view?.getComputedStyle(current).display === "none") return false;
-      }
-      return true;
-    })
+    .filter((element) => element.tabIndex >= 0 && isAvailableForFocus(element))
     .sort((left, right) => {
       const leftOrder =
         left.tabIndex > 0 ? left.tabIndex : Number.MAX_SAFE_INTEGER;
@@ -107,9 +117,10 @@ interface LayerHostProps {
   styleNonce?: string;
 }
 
-const TrustedHtml = ({ html }: { html: string }) => (
+// Reassigning innerHTML on unrelated host updates resets forms and listeners.
+const TrustedHtml = memo(({ html }: { html: string }) => (
   <div dangerouslySetInnerHTML={{ __html: html }} />
-);
+));
 
 const ExternalContent = ({ record }: { record: LayerInstance }) => {
   const mountRef = useRef<HTMLDivElement>(null);
@@ -128,21 +139,21 @@ const ExternalContent = ({ record }: { record: LayerInstance }) => {
 
 const useGesture = (
   record: LayerInstance,
-  actions: HostActions,
   headerRef: React.RefObject<HTMLDivElement | null>,
   resizeRef: React.RefObject<HTMLSpanElement | null>
 ) => {
   useLayoutEffect(() => {
     const root = record.root;
     const doc = root?.ownerDocument;
-    if (!root || !doc) return;
+    if (!root || !doc || record.lifecycle === "closing") return;
     const cleanups: Array<() => void> = [];
+    let stopGesture: (() => void) | undefined;
     const bind = (handle: HTMLElement | null, resize: boolean) => {
       if (!handle) return;
       const down = (event: MouseEvent) => {
         if (event.button !== 0) return;
         event.preventDefault();
-        actions.setTop(record.index);
+        stopGesture?.();
         const rect = root.getBoundingClientRect();
         const originX = event.clientX;
         const originY = event.clientY;
@@ -188,10 +199,11 @@ const useGesture = (
         const up = () => {
           doc.removeEventListener("mousemove", move);
           doc.removeEventListener("mouseup", up);
+          stopGesture = undefined;
         };
         doc.addEventListener("mousemove", move);
         doc.addEventListener("mouseup", up);
-        cleanups.push(up);
+        stopGesture = up;
       };
       handle.addEventListener("mousedown", down);
       cleanups.push(() => handle.removeEventListener("mousedown", down));
@@ -212,11 +224,14 @@ const useGesture = (
     }
     if (record.options.move) bind(moveHandle, false);
     if (record.options.resize) bind(resizeRef.current, true);
-    return () => cleanups.forEach((cleanup) => cleanup());
+    return () => {
+      stopGesture?.();
+      cleanups.forEach((cleanup) => cleanup());
+    };
   }, [
-    actions,
     headerRef,
     record,
+    record.activeTab,
     record.lifecycle,
     record.windowState,
     resizeRef,
@@ -233,6 +248,7 @@ const LayerView = ({
   topmost: boolean;
 }) => {
   const rootRef = useRef<HTMLDivElement>(null);
+  const lastFocused = useRef<HTMLElement | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLDivElement>(null);
   const buttonsRef = useRef<HTMLDivElement>(null);
@@ -245,11 +261,10 @@ const LayerView = ({
   const titleId = `${rootId}-title`;
   const descriptionId = `${rootId}-content`;
   const closing = record.lifecycle === "closing";
-  const statusLike =
-    (record.typeName === "message" && !options.btn) ||
-    record.typeName === "loading" ||
-    (record.typeName === "dialog" && options.title === false && !options.btn);
-  const interactive = !statusLike && record.typeName !== "tips";
+  const interactive = isInteractive(record);
+  const ordinaryDialog = ["dialog", "page", "iframe"].includes(record.typeName);
+  const header = ordinaryDialog && options.title;
+  const hasTitleText = header && header.text.trim();
   const iconDescriptor = resolveLayerIcon(options.icon);
 
   const renderIcon = (compact: boolean) =>
@@ -314,10 +329,10 @@ const LayerView = ({
       setTipDirection(actualDirection);
     };
     view.addEventListener("resize", relocate);
-    view.addEventListener("scroll", relocate, { passive: true });
+    view.addEventListener("scroll", relocate, { capture: true, passive: true });
     return () => {
       view.removeEventListener("resize", relocate);
-      view.removeEventListener("scroll", relocate);
+      view.removeEventListener("scroll", relocate, true);
     };
   }, [options.fixed, options.tips, record.followTarget, record.typeName]);
 
@@ -332,9 +347,20 @@ const LayerView = ({
       record.windowState === "minimized"
     )
       return;
-    const focusables = focusableElements(root);
-    (focusables[0] ?? root).focus();
+    // The previous control may be programmatically focusable but not tabbable.
+    const previous = lastFocused.current;
+    if (
+      previous &&
+      previous !== root &&
+      root.contains(previous) &&
+      isAvailableForFocus(previous)
+    ) {
+      previous.focus();
+    }
+    if (!root.contains(doc.activeElement) || doc.activeElement === root)
+      (focusableElements(root)[0] ?? root).focus();
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
       if (event.key === "Escape") {
         const result = options.cancel?.(record.index, root);
         if (result !== false) {
@@ -352,19 +378,23 @@ const LayerView = ({
       }
       const first = current[0];
       const last = current[current.length - 1];
-      if (
-        event.shiftKey &&
-        (doc.activeElement === first || !root.contains(doc.activeElement))
-      ) {
-        event.preventDefault();
-        last.focus();
-      } else if (
-        !event.shiftKey &&
-        (doc.activeElement === last || !root.contains(doc.activeElement))
-      ) {
-        event.preventDefault();
-        first.focus();
+      const active = doc.activeElement;
+      const boundary = event.shiftKey ? first : last;
+      if (active && root.contains(active) && active !== boundary) {
+        if (current.some((element) => element === active)) return;
+        // From a non-Tab stop, allow native navigation within the dialog.
+        const direction = event.shiftKey
+          ? Node.DOCUMENT_POSITION_PRECEDING
+          : Node.DOCUMENT_POSITION_FOLLOWING;
+        if (
+          current.some(
+            (element) => active.compareDocumentPosition(element) & direction
+          )
+        )
+          return;
       }
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
     };
     doc.addEventListener("keydown", onKeyDown);
     return () => doc.removeEventListener("keydown", onKeyDown);
@@ -377,17 +407,17 @@ const LayerView = ({
     topmost,
   ]);
 
-  useGesture(record, actions, titleRef, resizeRef);
+  useGesture(record, titleRef, resizeRef);
 
   const closeFromToolbar = () => {
     const root = rootRef.current;
-    if (!root) return;
+    if (!root || closing) return;
     const result = options.cancel?.(record.index, root);
     if (result !== false) actions.close(record.index);
   };
   const clickButton = (buttonIndex: number) => {
     const root = rootRef.current;
-    if (!root) return;
+    if (!root || closing) return;
     if (buttonIndex === 0) {
       if (options.yes) options.yes(record.index, root);
       else actions.close(record.index);
@@ -466,8 +496,9 @@ const LayerView = ({
             {options.tab.map((item, index) => (
               <Tab
                 key={index}
+                disabled={closing}
                 id={`layer-esm-tab-${record.index}-${index}`}
-                aria-controls={`layer-esm-panel-${record.index}-${index}`}
+                aria-controls={`layer-esm-panel-${record.index}`}
                 aria-selected={active === index}
                 tabIndex={active === index ? 0 : -1}
                 $active={active === index}
@@ -477,8 +508,11 @@ const LayerView = ({
                     : undefined
                 }
                 onClick={() => select(index)}
-                onKeyDown={(event: React.KeyboardEvent<HTMLButtonElement>) =>
-                  onTabKey(event, index)
+                onKeyDown={
+                  closing
+                    ? undefined
+                    : (event: React.KeyboardEvent<HTMLButtonElement>) =>
+                        onTabKey(event, index)
                 }
               >
                 {item.title}
@@ -486,18 +520,18 @@ const LayerView = ({
             ))}
           </TabList>
           <TabPanel
-            id={`layer-esm-panel-${record.index}-${active}`}
+            id={`layer-esm-panel-${record.index}`}
             aria-labelledby={`layer-esm-tab-${record.index}-${active}`}
           >
-            <TrustedHtml html={options.tab[active]?.content || "no content"} />
+            <TrustedHtml
+              key={active}
+              html={options.tab[active]?.content ?? ""}
+            />
           </TabPanel>
         </>
       );
     }
-    if (
-      record.input !== undefined &&
-      options.skin.includes("layui-layer-prompt")
-    ) {
+    if (options.skin.split(/\s+/).includes("layui-layer-prompt")) {
       const label =
         options.ariaLabel || (options.title && options.title.text) || "Input";
       return (
@@ -551,7 +585,6 @@ const LayerView = ({
     return body;
   };
 
-  const ordinaryDialog = ["dialog", "page", "iframe"].includes(record.typeName);
   const responsiveWidth =
     ordinaryDialog && (!options.area[0] || options.area[0] === "auto");
   const widthLimit =
@@ -571,11 +604,11 @@ const LayerView = ({
     zIndex: record.zIndex,
     ...record.style,
   };
-  const role = statusLike
-    ? "status"
+  const role = interactive
+    ? "dialog"
     : record.typeName === "tips"
     ? "tooltip"
-    : "dialog";
+    : "status";
   const publicTypeName =
     record.typeName === "message" ? "dialog" : record.typeName;
 
@@ -617,6 +650,7 @@ const LayerView = ({
         $responsiveWidth={responsiveWidth ? widthLimit : undefined}
         style={rootStyle}
         role={role}
+        inert={closing}
         aria-live={role === "status" ? "polite" : undefined}
         aria-modal={
           interactive && !!options.shade && record.windowState !== "minimized"
@@ -624,21 +658,23 @@ const LayerView = ({
             : undefined
         }
         aria-label={
-          !options.title
+          !hasTitleText
             ? options.ariaLabel || (interactive ? "Dialog" : undefined)
             : undefined
         }
-        aria-labelledby={options.title ? titleId : undefined}
+        aria-labelledby={hasTitleText ? titleId : undefined}
         aria-describedby={interactive ? descriptionId : undefined}
         tabIndex={interactive ? -1 : undefined}
-        onMouseDown={() => actions.setTop(record.index)}
+        onFocusCapture={(event: React.FocusEvent<HTMLElement>) => {
+          lastFocused.current = event.target;
+        }}
+        onMouseDownCapture={
+          closing ? undefined : () => actions.setTop(record.index)
+        }
       >
-        {options.title &&
-        record.typeName !== "message" &&
-        record.typeName !== "loading" &&
-        record.typeName !== "tips" ? (
+        {header ? (
           <Header ref={titleRef} id={titleId}>
-            {options.title.text}
+            {header.text}
           </Header>
         ) : null}
         {options.title && (options.maxmin || options.closeBtn) ? (
@@ -646,6 +682,7 @@ const LayerView = ({
             {options.maxmin ? (
               <>
                 <ToolbarButton
+                  disabled={closing}
                   className="layer-esm__toolbar-button layer-esm__toolbar-button--min"
                   aria-label={
                     record.windowState === "minimized" ? "Restore" : "Minimize"
@@ -659,6 +696,7 @@ const LayerView = ({
                   −
                 </ToolbarButton>
                 <ToolbarButton
+                  disabled={closing}
                   className="layer-esm__toolbar-button layer-esm__toolbar-button--max"
                   aria-label={
                     record.windowState === "full" ? "Restore" : "Maximize"
@@ -739,25 +777,7 @@ export const LayerHost = ({
     store.getSnapshot,
     store.getSnapshot
   );
-  const interactive = snapshot.instances.filter(
-    (record) =>
-      ((record.typeName === "message" && !!record.options.btn) ||
-        (record.typeName !== "message" &&
-          record.typeName !== "loading" &&
-          record.typeName !== "tips" &&
-          !(
-            record.typeName === "dialog" &&
-            record.options.title === false &&
-            !record.options.btn
-          ))) &&
-      record.windowState !== "minimized" &&
-      record.lifecycle !== "closing"
-  );
-  const topmost = interactive.reduce<LayerInstance | undefined>(
-    (current, record) =>
-      !current || record.zIndex > current.zIndex ? record : current,
-    undefined
-  );
+  const topmost = topDialog(snapshot.instances);
   return (
     <StyleSheetManager target={styleTarget} nonce={styleNonce}>
       <ThemeProvider theme={theme}>

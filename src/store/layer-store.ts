@@ -1,5 +1,25 @@
 import type { LayerInstance, LayerSnapshot } from "./types";
 
+export const isInteractive = ({ typeName, options }: LayerInstance): boolean =>
+  typeName !== "tips" &&
+  typeName !== "loading" &&
+  !(typeName === "message" && !options.btn) &&
+  !(typeName === "dialog" && options.title === false && !options.btn);
+
+export const topDialog = (
+  records: LayerInstance[],
+  includeClosing = false
+): LayerInstance | undefined =>
+  records.reduce<LayerInstance | undefined>((top, record) => {
+    if (
+      !isInteractive(record) ||
+      record.windowState === "minimized" ||
+      (!includeClosing && record.lifecycle === "closing")
+    )
+      return top;
+    return !top || record.zIndex > top.zIndex ? record : top;
+  }, undefined);
+
 export class LayerStore {
   private records = new Map<number, LayerInstance>();
   private listeners = new Set<() => void>();

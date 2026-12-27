@@ -268,6 +268,21 @@ a {
   color: inherit;
 }
 
+#install .code-panel-header,
+#usage .code-panel-header {
+  flex-wrap: wrap;
+}
+
+#usage pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#usage pre:focus-visible {
+  outline: 2px solid var(--mn-code-text);
+  outline-offset: -3px;
+}
+
 .code-panel .btn-outline-light {
   --bs-btn-color: var(--mn-code-text);
   --bs-btn-border-color: #9ca3af;

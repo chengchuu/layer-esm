@@ -65,11 +65,12 @@ msg("保存成功");
 当用户必须确认是否继续操作时，可以使用 `confirm`:
 
 ```javascript
-import { confirm, msg } from "layer-esm";
+import { close, confirm, msg } from "layer-esm";
 
 confirm("是否继续删除这条记录？", {
   btn: [ "删除", "取消" ],
-}, () => {
+}, (index) => {
+  close(index);
   msg("已删除");
 }, () => {
   msg("已取消");
@@ -160,11 +161,12 @@ layer.confirm("如何看待前端开发？", {
 `layer-esm` 写法:
 
 ```javascript
-import { confirm, msg } from "layer-esm";
+import { close, confirm, msg } from "layer-esm";
 
 confirm("如何看待前端开发？", {
   btn: [ "重要", "特别" ],
-}, () => {
+}, (index) => {
+  close(index);
   msg("确实很重要");
 }, () => {
   msg("这种回答也可以");
